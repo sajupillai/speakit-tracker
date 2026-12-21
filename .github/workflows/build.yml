@@ -37,6 +37,7 @@ jobs:
       - name: Create Android and web platform files
         run: |
           flutter create --platforms=android,web --org edu.college.speakit --project-name speakit_tracker .
+          rm -f test/widget_test.dart   # Flutter's sample test (our tests are in test/sk_test.dart)
           sed -i 's|<title>[^<]*</title>|<title>SpeakIt Tracker</title>|' web/index.html
           sed -i 's|"name": "[^"]*"|"name": "SpeakIt Tracker"|; s|"short_name": "[^"]*"|"short_name": "SpeakIt"|; s|"theme_color": "[^"]*"|"theme_color": "#5B2C83"|' web/manifest.json
 
