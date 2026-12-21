@@ -91,7 +91,10 @@ jobs:
             echo "::notice::No signing key secrets: using a temporary key."
             exit 0
           fi
-          echo "$KS" | base64 -d > android/app/upload.jks
+          if ! printf "%s" "$KS" | tr -d " \r\n\t" | base64 -d > android/app/upload.jks 2>/dev/null; then
+            echo "::error::ANDROID_SIGNING_KEYSTORE is not the key text. Paste the whole of ANDROID_SIGNING_KEYSTORE.txt into that secret."
+            exit 1
+          fi
           G=android/app/build.gradle.kts
           python3 - "$G" <<'PY'
           import sys
