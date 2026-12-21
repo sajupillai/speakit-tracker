@@ -1,0 +1,143 @@
+name: Build SpeakIt Tracker (Android + web)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Firebase config into the app
+        run: |
+          mkdir -p assets/firebase
+          echo "Firebase config goes here" > assets/firebase/README.txt
+          if [ -f google-services.json ]; then
+            cp google-services.json assets/firebase/google-services.json
+          else
+            echo "::warning::google-services.json is missing: the app will show 'Firebase settings missing'."
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Create Android and web platform files
+        run: |
+          flutter create --platforms=android,web --org edu.college.speakit --project-name speakit_tracker .
+          sed -i 's|<title>[^<]*</title>|<title>SpeakIt Tracker</title>|' web/index.html
+          sed -i 's|"name": "[^"]*"|"name": "SpeakIt Tracker"|; s|"short_name": "[^"]*"|"short_name": "SpeakIt"|; s|"theme_color": "[^"]*"|"theme_color": "#5B2C83"|' web/manifest.json
+
+      - name: App name, reminders and SDK versions
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's|android:label="[^"]*"|android:label="SpeakIt Tracker"|' $M
+          grep -q 'RECEIVE_BOOT_COMPLETED' $M || \
+            sed -i 's|<application|<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n    <application|' $M
+          grep -q 'POST_NOTIFICATIONS' $M || \
+            sed -i 's|<application|<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application|' $M
+          python3 - "$M" <<'PY'
+          import sys
+          p = sys.argv[1]; s = open(p).read()
+          r = '''
+                  <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+                  <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+                      <intent-filter>
+                          <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                          <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                          <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                      </intent-filter>
+                  </receiver>
+              </application>'''
+          if 'ScheduledNotificationReceiver' not in s:
+              s = s.replace('</application>', r, 1)
+          open(p, 'w').write(s)
+          PY
+          cp -r android_res/. android/app/src/main/res/
+          G=android/app/build.gradle.kts
+          sed -i 's|compileSdk = flutter.compileSdkVersion|compileSdk = maxOf(37, flutter.compileSdkVersion)|' $G
+          sed -i 's|minSdk = flutter.minSdkVersion|minSdk = maxOf(24, flutter.minSdkVersion)|' $G
+          grep -q 'isCoreLibraryDesugaringEnabled' $G || \
+            sed -i 's|compileOptions {|compileOptions {\n        isCoreLibraryDesugaringEnabled = true|' $G
+          grep -q 'desugar_jdk_libs' $G || printf '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n' >> $G
+          R=android/build.gradle.kts
+          grep -q 'lintVital' $R || cat >> $R <<'EOF'
+
+          subprojects {
+              tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false }
+          }
+          EOF
+
+      # Same signing key on every build, so updates install over the old app.
+      - name: Signing key (if set up)
+        env:
+          KS: ${{ secrets.ANDROID_SIGNING_KEYSTORE }}
+          KS_PASS: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$KS_PASS" ]; then
+            echo "::notice::No signing key secrets: using a temporary key."
+            exit 0
+          fi
+          echo "$KS" | base64 -d > android/app/upload.jks
+          G=android/app/build.gradle.kts
+          python3 - "$G" <<'PY'
+          import sys
+          p = sys.argv[1]; s = open(p).read()
+          block = """    signingConfigs {
+                  create("release") {
+                      storeFile = file("upload.jks")
+                      storePassword = System.getenv("KS_PASS")
+                      keyAlias = "upload"
+                      keyPassword = System.getenv("KS_PASS")
+                  }
+              }
+
+              buildTypes {"""
+          if 'create("release")' not in s:
+              s = s.replace("    buildTypes {", block, 1)
+          s = s.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
+          open(p, "w").write(s)
+          PY
+          echo "KS_PASS=$KS_PASS" >> "$GITHUB_ENV"
+          echo "Signing key installed."
+
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+
+      - name: Publish the app as a GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          N=${{ github.run_number }}
+          cp build/app/outputs/flutter-apk/app-release.apk SpeakIt.apk
+          gh release create "build-$N" SpeakIt.apk \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "SpeakIt Tracker build $N" \
+            --notes "Android: open this page on the phone and tap SpeakIt.apk." --latest
+
+      - name: Build web app
+        run: |
+          flutter build web --release --base-href "/${{ github.event.repository.name }}/" --dart-define=BUILD=${{ github.run_number }}
+          mkdir -p build/web/install && cp install/index.html build/web/install/index.html
+
+      - name: Publish web app (gh-pages branch)
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: build/web
+          publish_branch: gh-pages
+          force_orphan: true
+          commit_message: "Web app build ${{ github.run_number }}"

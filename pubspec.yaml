@@ -1,0 +1,30 @@
+name: speakit_tracker
+description: SpeakIt daily progress tracker. Students update their practice every day; mentors, HODs and admin monitor it.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  firebase_core: ^5.0.0
+  firebase_auth: ^7.0.0
+  cloud_firestore: ^7.0.0
+  flutter_local_notifications: ^23.2.0  # Evening reminder to update
+  timezone: ^0.11.0
+  shared_preferences: ^2.5.6
+  share_plus: ^13.3.1        # Share Excel / defaulter list on WhatsApp
+  web: ^1.1.1                # Download files in the web version
+  intl: ^0.20.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/firebase/

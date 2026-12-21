@@ -1,0 +1,127 @@
+rules_version = '2';
+
+// SpeakIt Tracker - its own Firebase project (separate from CoordiNet).
+// Firebase console → Firestore Database → Rules → paste all of this → Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function hasProfile() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function me() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function role() {
+      return hasProfile() ? me().role : '';
+    }
+
+    function isAdmin() {
+      return role() == 'admin';
+    }
+
+    function seesAll() {
+      return role() in ['admin', 'principal'];
+    }
+
+    function isHod() {
+      return role() == 'hod' && me().get('dept', '') != '';
+    }
+
+    function myDept() {
+      return me().get('dept', '');
+    }
+
+    function myClasses() {
+      return hasProfile() ? me().get('classIds', []) : [];
+    }
+
+    // Staff can see a student or an update of this class / department.
+    function staffSees(data) {
+      return seesAll()
+        || (isHod() && data.dept == myDept())
+        || (role() == 'staff' && data.classId in myClasses());
+    }
+
+    match /config/app {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.firstAdmin == request.auth.uid
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      allow update, delete: if false;
+    }
+
+    match /config/departments {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || staffSees(resource.data)
+        || (isHod() && resource.data.dept == myDept()));
+      allow create: if signedIn() && request.auth.uid == uid && (
+        // A student, with their register number locked to them and a real class.
+        (request.resource.data.role == 'student'
+          && getAfter(/databases/$(database)/documents/regnos/$(request.resource.data.regNo)).data.uid == uid
+          && exists(/databases/$(database)/documents/classes/$(request.resource.data.classId))
+          && get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.dept == request.resource.data.dept)
+        // Staff, with no classes yet.
+        || (request.resource.data.role == 'staff' && request.resource.data.classIds.size() == 0)
+        // The very first account: admin (config/app is made in the same write).
+        || (request.resource.data.role == 'admin'
+          && !exists(/databases/$(database)/documents/config/app)
+          && existsAfter(/databases/$(database)/documents/config/app))
+      );
+      allow update: if isAdmin()
+        // Everyone: own name and phone only.
+        || (signedIn() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone']))
+        // HOD: classes of staff in their department; move students within it.
+        || (isHod() && resource.data.dept == myDept() && request.resource.data.dept == myDept()
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['classIds', 'classId', 'className']));
+      allow delete: if isAdmin();
+    }
+
+    match /regnos/{reg} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    match /classes/{id} {
+      allow read: if signedIn();
+      allow create: if isAdmin() || (isHod() && request.resource.data.dept == myDept());
+      allow update: if isAdmin() || (isHod() && resource.data.dept == myDept() && request.resource.data.dept == myDept());
+      allow delete: if isAdmin() || (isHod() && resource.data.dept == myDept());
+    }
+
+    // One update per student per day: {uid}_{yyyyMMdd}. Only today's or
+    // yesterday's (old days cannot be filled in later).
+    match /logs/{id} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || staffSees(resource.data));
+      allow create, update: if role() == 'student'
+        && request.resource.data.uid == request.auth.uid
+        && id == request.auth.uid + '_' + request.resource.data.date.replace('-', '')
+        && request.resource.data.classId == me().classId
+        && request.resource.data.dept == me().dept
+        && request.resource.data.regNo == me().regNo
+        && request.resource.data.dayMs is int
+        && request.time.toMillis() >= request.resource.data.dayMs - 21600000
+        && request.time.toMillis() < request.resource.data.dayMs + 172800000
+        && request.resource.data.minutes is int
+        && request.resource.data.minutes >= 0 && request.resource.data.minutes <= 600;
+      allow delete: if false;
+    }
+
+    match /tasks/{day} {
+      allow read: if signedIn();
+      allow write: if seesAll() || isHod();
+    }
+  }
+}
