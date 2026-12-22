@@ -92,7 +92,10 @@ jobs:
             exit 0
           fi
           if ! printf "%s" "$KS" | tr -d " \r\n\t" | base64 -d > android/app/upload.jks 2>/dev/null; then
-            echo "::error::ANDROID_SIGNING_KEYSTORE is not the key text. Paste the whole of ANDROID_SIGNING_KEYSTORE.txt into that secret."
+            CLEAN=$(printf "%s" "$KS" | tr -d " \r\n\t")
+            START=$(printf "%s" "$CLEAN" | head -c 4)
+            if [ "$START" = "MIIL" ]; then S=yes; else S=no; fi
+            echo "::error::ANDROID_SIGNING_KEYSTORE is not the key text (length ${#CLEAN}, expected 3788; starts with MIIL: $S). Paste the whole of ANDROID_SIGNING_KEYSTORE.txt into that secret."
             exit 1
           fi
           G=android/app/build.gradle.kts
