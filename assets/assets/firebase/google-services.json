@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1072378053004",
+    "project_id": "speakit-tracker",
+    "storage_bucket": "speakit-tracker.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1072378053004:android:ee5a3f3af6eac4aa3556a9",
+        "android_client_info": {
+          "package_name": "edu.college.speakit.speakit_tracker"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDw3PqhEfA-PQe2a4NRDa8mtwvf9ZirH5o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get SpeakIt Tracker</title>
+<meta name="description" content="SpeakIt Tracker – update your SpeakIt practice every day">
+<style>
+  :root { --p: #5B2C83; --o: #E8730C; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2933; background: #f8f6fb; }
+  main { max-width: 520px; margin: 0 auto; padding: 40px 20px 56px; text-align: center; }
+  h1 { font-size: 2rem; margin: 12px 0 4px; color: var(--p); }
+  .sub { color: #52606d; margin: 0 0 28px; }
+  .card { background: #fff; border: 1px solid #e6e0ee; border-radius: 16px; padding: 22px; margin: 16px 0; text-align: left; }
+  .card h2 { font-size: 1.1rem; margin: 0 0 8px; }
+  .card p, .card li { color: #3e4c59; line-height: 1.55; margin: 6px 0; }
+  .card ol { padding-left: 20px; margin: 8px 0 0; }
+  .btn { display: block; text-align: center; background: var(--p); color: #fff; text-decoration: none; font-weight: 600; padding: 14px; border-radius: 28px; margin: 12px 0 4px; font-size: 1.05rem; }
+  .btn.alt { background: #fff; color: var(--p); border: 2px solid var(--p); }
+  .small { font-size: .85rem; color: #616e7c; }
+</style>
+</head>
+<body>
+<main>
+  <svg width="72" height="72" viewBox="0 0 24 24" aria-hidden="true"><path fill="#5B2C83" d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2z"/><path fill="#E8730C" d="m10.2 13.6-3-3 1.4-1.4 1.6 1.6 4.6-4.6 1.4 1.4z"/></svg>
+  <h1>SpeakIt Tracker</h1>
+  <p class="sub">Practise every day. Update every day.</p>
+
+  <section class="card" id="android">
+    <h2>📱 Android phone</h2>
+    <a class="btn" href="https://github.com/sajupillai/speakit-tracker/releases/latest/download/SpeakIt.apk">Download app</a>
+    <ol>
+      <li>Tap <b>Download app</b>, then open the downloaded file.</li>
+      <li>Tap <b>Install</b>. If asked, allow <b>Install unknown apps</b> for your browser.</li>
+      <li>Tap <b>New here? Create an account</b>, then choose <b>I am a student</b> and enter your register number and class.</li>
+      <li>Allow notifications to get the 7 pm reminder.</li>
+    </ol>
+  </section>
+
+  <section class="card" id="laptop">
+    <h2>💻 Laptop or iPhone</h2>
+    <a class="btn alt" href="../">Open SpeakIt Tracker</a>
+    <p>No install needed. Works in Chrome, Edge or Safari.</p>
+  </section>
+
+  <p class="small">Staff: create an account; the admin gives you your role and classes.</p>
+</main>
+<script>
+  var android = /Android/i.test(navigator.userAgent);
+  var main = document.querySelector('main');
+  if (!android) main.insertBefore(document.getElementById('laptop'), document.getElementById('android'));
+</script>
+</body>
+</html>
